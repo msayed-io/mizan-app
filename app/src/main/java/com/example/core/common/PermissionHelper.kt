@@ -110,7 +110,7 @@ object PermissionHelper {
     }
 
     fun hasNearbyWifiPermission(context: Context): Boolean {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.NEARBY_WIFI_DEVICES
@@ -131,7 +131,7 @@ object PermissionHelper {
                     add(Manifest.permission.ACCESS_COARSE_LOCATION)
                 }
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !hasNearbyWifiPermission(context)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNearbyWifiPermission(context)) {
                 add(Manifest.permission.NEARBY_WIFI_DEVICES)
             }
         }
