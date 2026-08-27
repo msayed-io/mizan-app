@@ -93,19 +93,25 @@ class QuotaVpnService : VpnService() {
 
     private fun startVpn() {
         recordVpnState("STARTING")
-        createNotificationChannel()
-        val notification = buildVpnNotification("تم إيقاف الإنترنت مؤقتاً لاكتمال الحصة الشهرية")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
-
         try {
+            createNotificationChannel()
+            val notification = buildVpnNotification("تم إيقاف الإنترنت مؤقتاً لاكتمال الحصة الشهرية")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+
             stopVpnInternal()
 
             val builder = Builder()
@@ -132,8 +138,10 @@ class QuotaVpnService : VpnService() {
             recordVpnState("ESTABLISHED")
             Log.i(tag, "Quota VPN restriction established successfully.")
         } catch (e: Exception) {
+            stopVpnInternal()
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
             recordVpnState("ESTABLISH_FAILED")
-            Log.e(tag, "Failed to establish VPN interface: ${e.message}")
+            Log.e(tag, "Failed to establish VPN interface: ${e.javaClass.simpleName}: ${e.message}", e)
         }
     }
 
@@ -204,9 +212,16 @@ class QuotaVpnService : VpnService() {
         )
         .build()
 
+    override fun onRevoke() {
+        stopVpnInternal()
+        recordVpnState("REVOKED")
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        super.onRevoke()
+    }
+
     override fun onDestroy() {
         stopVpn()
-        recordVpnState("DESTROYED")
         super.onDestroy()
     }
 }

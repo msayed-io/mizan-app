@@ -406,7 +406,11 @@ class MizanViewModel(
         viewModelScope.launch {
             preferences.setVpnConsent(granted)
             _isVpnConsentGranted.value = granted
+            if (!granted) {
+                QuotaVpnService.stop(context)
+            }
             checkPermissions()
+            UsageTrackingService.refreshNow(context)
         }
     }
 
