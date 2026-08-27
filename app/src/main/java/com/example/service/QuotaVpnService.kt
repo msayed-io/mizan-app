@@ -29,6 +29,8 @@ class QuotaVpnService : VpnService() {
 
     private val tag = "QuotaVpnService"
     private var vpnInterface: ParcelFileDescriptor? = null
+    private var startInProgress = false
+    private var revokeHandled = false
     private val vpnScope = CoroutineScope(Dispatchers.IO + Job())
     private var packetDrainJob: Job? = null
     private lateinit var preferences: DevicePreferencesDataSource
@@ -92,6 +94,15 @@ class QuotaVpnService : VpnService() {
     }
 
     private fun startVpn() {
+        // UsageTrackingService can request START repeatedly from its periodic loop
+        // and network callbacks. Never tear down a healthy tunnel just because a
+        // duplicate start command arrived; doing so creates visible connectivity flapping.
+        if (vpnInterface != null && packetDrainJob?.isActive == true) {
+            return
+        }
+        if (startInProgress) return
+
+        startInProgress = true
         recordVpnState("STARTING")
         try {
             createNotificationChannel()
@@ -142,6 +153,8 @@ class QuotaVpnService : VpnService() {
             runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
             recordVpnState("ESTABLISH_FAILED")
             Log.e(tag, "Failed to establish VPN interface: ${e.javaClass.simpleName}: ${e.message}", e)
+        } finally {
+            startInProgress = false
         }
     }
 
@@ -213,6 +226,9 @@ class QuotaVpnService : VpnService() {
         .build()
 
     override fun onRevoke() {
+        // Android's system VPN panel can revoke the user's VPN consent. Preserve
+        // this diagnostic state; onDestroy must not overwrite it with STOPPED.
+        revokeHandled = true
         stopVpnInternal()
         recordVpnState("REVOKED")
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -221,7 +237,10 @@ class QuotaVpnService : VpnService() {
     }
 
     override fun onDestroy() {
-        stopVpn()
+        stopVpnInternal()
+        if (!revokeHandled) {
+            recordVpnState("STOPPED")
+        }
         super.onDestroy()
     }
 }
