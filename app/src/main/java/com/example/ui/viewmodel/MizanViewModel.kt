@@ -57,6 +57,9 @@ class MizanViewModel(
     private val _hasUsagePermission = MutableStateFlow(false)
     val hasUsagePermission: StateFlow<Boolean> = _hasUsagePermission.asStateFlow()
 
+    private var pendingInviteToken: String? = null
+    private var isProcessingPendingInvite = false
+
     init {
         checkPermissions()
         restoreSessionAndProfile()
@@ -80,6 +83,8 @@ class MizanViewModel(
                 _appState.value = AppState.SignedOut
                 return@launch
             }
+
+            if (acceptPendingInviteIfReady()) return@launch
 
             val savedName = repository.authRepository.getUserDisplayName() ?: "عضو العائلة"
             val savedEmail = repository.authRepository.getUserEmail() ?: ""
@@ -135,6 +140,8 @@ class MizanViewModel(
                 photoUrl = photoUrl
             )
             if (authResult.success) {
+                if (acceptPendingInviteIfReady()) return@launch
+
                 val resolvedName = displayName ?: repository.authRepository.getUserDisplayName() ?: "عضو العائلة"
                 val resolvedEmail = repository.authRepository.getUserEmail() ?: ""
                 val resolvedPhoto = photoUrl ?: repository.authRepository.getUserPhotoUrl() ?: ""
@@ -172,9 +179,24 @@ class MizanViewModel(
     }
 
     fun handleDeepLinkInvite(token: String) {
+        val normalizedToken = token.trim()
+        if (normalizedToken.isBlank()) return
+        pendingInviteToken = normalizedToken
         viewModelScope.launch {
+            acceptPendingInviteIfReady()
+        }
+    }
+
+    private suspend fun acceptPendingInviteIfReady(): Boolean {
+        val token = pendingInviteToken ?: return false
+        if (isProcessingPendingInvite) return true
+        if (repository.authRepository.getValidAccessToken().isNullOrBlank()) return false
+
+        isProcessingPendingInvite = true
+        try {
             _appState.value = AppState.JoiningHousehold
             val success = repository.authRepository.acceptInvite(token)
+            pendingInviteToken = null
             if (success) {
                 val membership = repository.authRepository.fetchHouseholdMembershipResult()
                 when {
@@ -187,6 +209,9 @@ class MizanViewModel(
             } else {
                 _appState.value = AppState.InviteError("رابط الدعوة غير صالح أو منتهي الصلاحية")
             }
+            return true
+        } finally {
+            isProcessingPendingInvite = false
         }
     }
 

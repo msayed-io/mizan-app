@@ -322,7 +322,7 @@ class SupabaseAuthRepository(
     suspend fun fetchHouseholdMembershipResult(): HouseholdMembershipResult = withContext(Dispatchers.IO) {
         val token = getValidAccessToken() ?: return@withContext HouseholdMembershipResult(false)
         val userId = getUserId() ?: return@withContext HouseholdMembershipResult(false)
-        val endpoint = "$supabaseUrl/rest/v1/household_members?user_id=eq.$userId&select=household_id&limit=1"
+        val endpoint = "$supabaseUrl/rest/v1/household_members?user_id=eq.$userId&is_active=eq.true&select=household_id&limit=1"
 
         repeat(2) { attempt ->
             try {
@@ -370,46 +370,12 @@ class SupabaseAuthRepository(
                 .build()
 
             val rpcResponse = okHttpClient.newCall(rpcRequest).execute()
-            if (rpcResponse.isSuccessful) {
-                return@withContext true
-            }
-
-            // Fallback: Check invitations table directly
-            val checkEndpoint = "$supabaseUrl/rest/v1/invitations?token=eq.$inviteToken&select=household_id,status"
-            val checkRequest = Request.Builder()
-                .url(checkEndpoint)
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $token")
-                .get()
-                .build()
-
-            val checkResponse = okHttpClient.newCall(checkRequest).execute()
-            val checkBody = checkResponse.body?.string().orEmpty()
-
-            if (checkResponse.isSuccessful) {
-                val array = JSONArray(checkBody)
-                if (array.length() > 0) {
-                    val item = array.getJSONObject(0)
-                    val householdId = item.getString("household_id")
-                    val userId = getUserId() ?: return@withContext false
-
-                    val memberPayload = JSONObject().apply {
-                        put("household_id", householdId)
-                        put("user_id", userId)
-                        put("role", "member")
-                    }
-
-                    val insertRequest = Request.Builder()
-                        .url("$supabaseUrl/rest/v1/household_members")
-                        .addHeader("apikey", supabaseAnonKey)
-                        .addHeader("Authorization", "Bearer $token")
-                        .addHeader("Content-Type", "application/json")
-                        .post(memberPayload.toString().toRequestBody("application/json".toMediaType()))
-                        .build()
-
-                    val insertResponse = okHttpClient.newCall(insertRequest).execute()
-                    return@withContext insertResponse.isSuccessful
+            return@withContext rpcResponse.use { response ->
+                val responseBody = response.body?.string()?.trim().orEmpty()
+                if (!response.isSuccessful) {
+                    Log.w(TAG, "Invite acceptance RPC failed: HTTP ${response.code}")
                 }
+                response.isSuccessful && responseBody.equals("true", ignoreCase = true)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error accepting invite", e)
@@ -419,8 +385,8 @@ class SupabaseAuthRepository(
 
     companion object {
         private const val TAG = "SupabaseAuthRepo"
-        const val DEFAULT_SUPABASE_URL = "https://ecfgmznpkyekgpqsdhhr.supabase.co"
-        const val DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVjZmdtem5wa3lla2dwcXNkaGhyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwMDQxNzAsImV4cCI6MjEwMjU4MDE3MH0.oEsbiq2G9iUmS6kcGGvAFKVf9fraDDB0kmukac6XQjE"
+        const val DEFAULT_SUPABASE_URL = "https://nhsprbvlyaxjnxfugwxz.supabase.co"
+        const val DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5oc3ByYnZseWF4am54ZnVnd3h6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1NzkwMzEsImV4cCI6MjExMjE1NTAzMX0.IXURT5Q7F7zMnxhcAQcgBrx2iJGvFbTim183WSqZb7c"
 
         private const val KEY_ACCESS_TOKEN = "supabase_access_token"
         private const val KEY_REFRESH_TOKEN = "supabase_refresh_token"

@@ -16,7 +16,17 @@ create table if not exists public.monitored_networks (
   )
 );
 
-create index if not exists monitored_networks_household_idx
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'monitored_networks'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.monitored_networks;
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS monitored_networks_household_idx
   on public.monitored_networks (household_id, is_active);
 
 create unique index if not exists monitored_networks_household_bssid_uidx
@@ -97,6 +107,7 @@ where d.device_key = q.device_key
   and d.target_network_id is distinct from q.target_network_id;
 
 alter table public.monitored_networks enable row level security;
+grant select, insert, update, delete on public.monitored_networks to authenticated;
 
 drop policy if exists monitored_networks_select_member on public.monitored_networks;
 create policy monitored_networks_select_member

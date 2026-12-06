@@ -22,8 +22,8 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-    buildConfigField("String", "SUPABASE_URL", "\"https://ecfgmznpkyekgpqsdhhr.supabase.co\"")
-    buildConfigField("String", "SUPABASE_ANON_KEY", "\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVjZmdtem5wa3lla2dwcXNkaGhyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwMDQxNzAsImV4cCI6MjEwMjU4MDE3MH0.oEsbiq2G9iUmS6kcGGvAFKVf9fraDDB0kmukac6XQjE\"")
+    buildConfigField("String", "SUPABASE_URL", "\"https://nhsprbvlyaxjnxfugwxz.supabase.co\"")
+    buildConfigField("String", "SUPABASE_ANON_KEY", "\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5oc3ByYnZseWF4am54ZnVnd3h6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1NzkwMzEsImV4cCI6MjExMjE1NTAzMX0.IXURT5Q7F7zMnxhcAQcgBrx2iJGvFbTim183WSqZb7c\"")
     buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"750758394013-79opo08avndvmasurc5mrljc171jsjta.apps.googleusercontent.com\"")
   }
 
